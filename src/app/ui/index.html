@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Anomaly Chatbot</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 900px; margin: 24px auto; padding: 0 12px; }
+    .card { border: 1px solid #ddd; border-radius: 12px; padding: 16px; margin-bottom: 12px; }
+    textarea { width: 100%; min-height: 90px; padding: 10px; border-radius: 10px; border: 1px solid #ccc; }
+    button { padding: 10px 14px; border-radius: 10px; border: 0; cursor: pointer; }
+    .row { display: flex; gap: 10px; align-items: center; margin-top: 10px; }
+    .muted { color: #666; font-size: 0.95rem; }
+    pre { background: #0b1020; color: #d7e0ff; padding: 12px; border-radius: 12px; overflow: auto; }
+    a.btn { display: inline-block; text-decoration: none; padding: 10px 14px; border-radius: 10px; background: #1a73e8; color: white; }
+  </style>
+</head>
+<body>
+  <h2>Anomaly Detection Chatbot</h2>
+  <p class="muted">Ask like: <b>"Detect anomalies between 31st Dec 2024 and 1st Jan 2025"</b></p>
+
+  <div class="card">
+    <textarea id="msg" placeholder="Type your question..."></textarea>
+    <div class="row">
+      <button id="send">Send</button>
+      <span id="status" class="muted"></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Answer</h3>
+    <div id="answer" class="muted">No response yet.</div>
+    <div class="row" id="meta" style="display:none;">
+      <div class="muted" id="counts"></div>
+      <a id="pdf" class="btn" href="#" target="_blank" style="display:none;">Download PDF</a>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Preview (first 5 anomalies)</h3>
+    <pre id="preview">[]</pre>
+  </div>
+
+  <script>
+    const sendBtn = document.getElementById("send");
+    const msg = document.getElementById("msg");
+    const statusEl = document.getElementById("status");
+    const answerEl = document.getElementById("answer");
+    const previewEl = document.getElementById("preview");
+    const metaEl = document.getElementById("meta");
+    const countsEl = document.getElementById("counts");
+    const pdfEl = document.getElementById("pdf");
+
+    async function send() {
+      const text = msg.value.trim();
+      if (!text) return;
+
+      statusEl.textContent = "Thinking...";
+      sendBtn.disabled = true;
+
+      try {
+        const res = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message: text })
+        });
+
+        if (!res.ok) {
+          const errText = await res.text();
+          throw new Error(errText);
+        }
+
+        const data = await res.json();
+
+        answerEl.textContent = data.answer || "(no answer)";
+        previewEl.textContent = JSON.stringify(data.anomalies_preview || [], null, 2);
+
+        if (data.start_date && data.end_date) {
+          metaEl.style.display = "flex";
+          countsEl.textContent = `Range: ${data.start_date} → ${data.end_date} | Rows: ${data.row_count ?? "-"} | Anomalies: ${data.anomaly_count ?? "-"}`;
+        } else {
+          metaEl.style.display = "none";
+        }
+
+        if (data.report_url) {
+          pdfEl.href = data.report_url;
+          pdfEl.style.display = "inline-block";
+        } else {
+          pdfEl.style.display = "none";
+        }
+
+      } catch (e) {
+        answerEl.textContent = "Error: " + e.message;
+        metaEl.style.display = "none";
+        pdfEl.style.display = "none";
+        previewEl.textContent = "[]";
+      } finally {
+        statusEl.textContent = "";
+        sendBtn.disabled = false;
+      }
+    }
+
+    sendBtn.addEventListener("click", send);
+    msg.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) send();
+    });
+  </script>
+</body>
+</html>

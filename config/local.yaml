@@ -1,0 +1,18 @@
+app:
+  env: local
+  host: 0.0.0.0
+  port: 8000
+
+db:
+  driver: postgresql+asyncpg
+  host: localhost
+  port: 5432
+  name: anomalydb
+  user: anomaly
+  password: anomaly
+
+llm:
+  provider: groq
+  model: llama-3.3-70b-versatile
+  temperature: 0.2
+  max_tokens: 1024
